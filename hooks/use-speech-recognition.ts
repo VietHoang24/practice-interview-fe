@@ -61,7 +61,11 @@ export function useSpeechRecognition(options?: SpeechRecognitionOptions) {
         }
 
         recognition.onerror = (event: any) => {
-          console.error('Speech recognition error', event.error)
+          if (event.error === 'no-speech') {
+            console.warn('Speech recognition: no speech detected')
+          } else {
+            console.error('Speech recognition error', event.error)
+          }
           setError(event.error)
           setIsListening(false)
         }

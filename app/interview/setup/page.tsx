@@ -12,14 +12,14 @@ import { useInterview } from '@/contexts/interview-context'
 export default function SetupPage() {
   const router = useRouter()
   const { createSession } = useInterview()
-  const [step, setStep] = useState<'role' | 'level' | 'templates' | 'questions' | 'mode'>('role')
+  const [step, setStep] = useState<'role' | 'level' | 'templates' | 'questions'>('role')
   const [selectedRole, setSelectedRole] = useState<string | null>(null)
   const [selectedLevel, setSelectedLevel] = useState<string | null>(null)
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null)
   const [selectedQuestionIds, setSelectedQuestionIds] = useState<string[]>([])
-  const [selectedMode, setSelectedMode] = useState<'chat' | 'video' | null>(null)
+  const [isStarting, setIsStarting] = useState(false)
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (step === 'role' && selectedRole) {
       setStep('level')
     } else if (step === 'level' && selectedLevel) {
@@ -27,18 +27,24 @@ export default function SetupPage() {
     } else if (step === 'templates' && selectedTemplateId) {
       setStep('questions')
     } else if (step === 'questions' && selectedQuestionIds.length > 0) {
-      setStep('mode')
-    } else if (step === 'mode' && selectedMode) {
-      createSession(selectedRole!, selectedLevel!, selectedMode!, selectedQuestionIds)
-      router.push(selectedMode === 'video' ? '/interview/video' : '/interview/chat')
+      setIsStarting(true)
+      try {
+        const session = await createSession(selectedRole!, selectedLevel!, 'video', selectedQuestionIds)
+        if (session) {
+          router.push('/interview/video')
+        } else {
+          alert('Failed to start interview. Please try again.')
+        }
+      } catch (err) {
+        console.error(err)
+      } finally {
+        setIsStarting(false)
+      }
     }
   }
 
   const handleBack = () => {
-    if (step === 'mode') {
-      setStep('questions')
-      setSelectedMode(null)
-    } else if (step === 'questions') {
+    if (step === 'questions') {
       setStep('templates')
     } else if (step === 'templates') {
       setStep('level')
@@ -53,8 +59,7 @@ export default function SetupPage() {
     (step === 'role' && !selectedRole) || 
     (step === 'level' && !selectedLevel) ||
     (step === 'templates' && !selectedTemplateId) ||
-    (step === 'questions' && selectedQuestionIds.length === 0) ||
-    (step === 'mode' && !selectedMode)
+    (step === 'questions' && selectedQuestionIds.length === 0)
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-background via-background to-[#1a1f3a] flex flex-col select-none">
@@ -83,7 +88,7 @@ export default function SetupPage() {
             {/* Step 1 */}
             <div
               className={`flex items-center justify-center w-8 h-8 rounded-full font-semibold transition-colors duration-200 text-sm ${
-                step === 'role' || step === 'level' || step === 'templates' || step === 'questions' || step === 'mode'
+                step === 'role' || step === 'level' || step === 'templates' || step === 'questions'
                   ? 'bg-primary text-primary-foreground'
                   : 'bg-primary/20 text-primary'
               }`}
@@ -95,7 +100,7 @@ export default function SetupPage() {
             {/* Step 2 */}
             <div
               className={`flex items-center justify-center w-8 h-8 rounded-full font-semibold transition-colors duration-200 text-sm ${
-                step === 'level' || step === 'templates' || step === 'questions' || step === 'mode'
+                step === 'level' || step === 'templates' || step === 'questions'
                   ? 'bg-primary text-primary-foreground'
                   : 'bg-muted text-muted-foreground'
               }`}
@@ -107,40 +112,28 @@ export default function SetupPage() {
             {/* Step 3 */}
             <div
               className={`flex items-center justify-center w-8 h-8 rounded-full font-semibold transition-colors duration-200 text-sm ${
-                step === 'templates' || step === 'questions' || step === 'mode'
+                step === 'templates' || step === 'questions'
                   ? 'bg-primary text-primary-foreground'
                   : 'bg-muted text-muted-foreground'
               }`}
             >
               3
             </div>
-            <div className={`h-1 w-10 transition-colors duration-200 ${step === 'questions' || step === 'mode' ? 'bg-primary' : 'bg-border'}`} />
+            <div className={`h-1 w-10 transition-colors duration-200 ${step === 'questions' ? 'bg-primary' : 'bg-border'}`} />
 
             {/* Step 4 */}
             <div
               className={`flex items-center justify-center w-8 h-8 rounded-full font-semibold transition-colors duration-200 text-sm ${
-                step === 'questions' || step === 'mode'
+                step === 'questions'
                   ? 'bg-primary text-primary-foreground'
                   : 'bg-muted text-muted-foreground'
               }`}
             >
               4
             </div>
-            <div className={`h-1 w-10 transition-colors duration-200 ${step === 'mode' ? 'bg-primary' : 'bg-border'}`} />
-
-            {/* Step 5 */}
-            <div
-              className={`flex items-center justify-center w-8 h-8 rounded-full font-semibold transition-colors duration-200 text-sm ${
-                step === 'mode'
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-muted-foreground'
-              }`}
-            >
-              5
-            </div>
           </div>
           <div className="mt-4 text-center text-muted-foreground text-sm">
-            Step {step === 'role' ? 1 : step === 'level' ? 2 : step === 'templates' ? 3 : step === 'questions' ? 4 : 5} of 5
+            Step {step === 'role' ? 1 : step === 'level' ? 2 : step === 'templates' ? 3 : 4} of 4
           </div>
         </div>
       </div>
@@ -169,60 +162,6 @@ export default function SetupPage() {
               onChangeSelected={setSelectedQuestionIds}
             />
           )}
-          {step === 'mode' && (
-            <div className="space-y-6">
-              <div className="text-center space-y-2">
-                <h2 className="text-3xl font-bold text-foreground">Interview Mode</h2>
-                <p className="text-muted-foreground">Choose how you&apos;d like to conduct your interview</p>
-              </div>
-
-              <div className="grid md:grid-cols-2 gap-4 mt-8">
-                {/* Chat Mode */}
-                <button
-                  onClick={() => setSelectedMode('chat')}
-                  className={`p-6 rounded-lg border-2 transition text-left cursor-pointer ${
-                    selectedMode === 'chat'
-                      ? 'border-primary bg-primary/5'
-                      : 'border-border hover:border-primary/50 bg-card hover:bg-card/85'
-                  }`}
-                >
-                  <div className="flex flex-col items-center gap-4">
-                    <div className="w-16 h-16 bg-card rounded-lg flex items-center justify-center">
-                      <svg className="w-8 h-8 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                      </svg>
-                    </div>
-                    <div className="text-center">
-                      <h3 className="font-semibold text-foreground mb-1">Text Chat</h3>
-                      <p className="text-sm text-muted-foreground">Conduct interview via text messages</p>
-                    </div>
-                  </div>
-                </button>
-
-                {/* Video Mode */}
-                <button
-                  onClick={() => setSelectedMode('video')}
-                  className={`p-6 rounded-lg border-2 transition text-left cursor-pointer ${
-                    selectedMode === 'video'
-                      ? 'border-primary bg-primary/5'
-                      : 'border-border hover:border-primary/50 bg-card hover:bg-card/85'
-                  }`}
-                >
-                  <div className="flex flex-col items-center gap-4">
-                    <div className="w-16 h-16 bg-card rounded-lg flex items-center justify-center">
-                      <svg className="w-8 h-8 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                      </svg>
-                    </div>
-                    <div className="text-center">
-                      <h3 className="font-semibold text-foreground mb-1">Video Call</h3>
-                      <p className="text-sm text-muted-foreground">Face-to-face video interview</p>
-                    </div>
-                  </div>
-                </button>
-              </div>
-            </div>
-          )}
         </div>
       </main>
 
@@ -238,10 +177,10 @@ export default function SetupPage() {
           </Button>
           <Button
             onClick={handleNext}
-            disabled={isNextDisabled}
+            disabled={isNextDisabled || isStarting}
             className="px-8"
           >
-            {step === 'mode' ? 'Start Interview' : 'Continue'}
+            {isStarting ? 'Starting...' : step === 'questions' ? 'Start Interview' : 'Continue'}
           </Button>
         </div>
       </div>

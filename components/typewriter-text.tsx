@@ -9,6 +9,7 @@ interface TypewriterTextProps {
 }
 
 export function TypewriterText({ text, speed = 30, className = '' }: TypewriterTextProps) {
+  const safeText = text || ''
   const [displayedText, setDisplayedText] = useState('')
 
   useEffect(() => {
@@ -16,8 +17,8 @@ export function TypewriterText({ text, speed = 30, className = '' }: TypewriterT
     setDisplayedText('')
 
     const interval = setInterval(() => {
-      if (currentIndex < text.length) {
-        setDisplayedText((prev) => prev + text.charAt(currentIndex))
+      if (currentIndex < safeText.length) {
+        setDisplayedText((prev) => prev + safeText.charAt(currentIndex))
         currentIndex++
       } else {
         clearInterval(interval)
@@ -25,12 +26,12 @@ export function TypewriterText({ text, speed = 30, className = '' }: TypewriterT
     }, speed)
 
     return () => clearInterval(interval)
-  }, [text, speed])
+  }, [safeText, speed])
 
   return (
     <span className={className}>
       {displayedText}
-      {displayedText.length < text.length && (
+      {displayedText.length < safeText.length && (
         <span className="animate-pulse inline-block w-[2px] h-[1em] bg-current ml-1 align-middle" />
       )}
     </span>

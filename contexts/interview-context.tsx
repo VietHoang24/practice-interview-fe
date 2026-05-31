@@ -39,8 +39,9 @@ export interface InterviewSession {
 
 interface InterviewContextType {
   session: InterviewSession | null
-  createSession: (role: string, level: string, mode?: 'chat' | 'video', questionIds?: string[]) => void
+  createSession: (role: string, level: string, mode?: 'chat' | 'video', questionIds?: string[]) => Promise<InterviewSession | null>
   addMessage: (message: Message) => void
+  updateMessage: (id: string, content: string) => void
   updateMetrics: (metrics: Partial<FeedbackMetrics>) => void
   updateVideoCallState: (state: Partial<InterviewSession['videoCallState']>) => void
   endSession: () => void
@@ -95,9 +96,10 @@ export function InterviewProvider({ children }: { children: React.ReactNode }) {
         } : undefined,
       }
       setSession(newSession)
+      return newSession
     } catch (error) {
       console.error('Error starting session:', error);
-      // Fallback or error handling can be added here
+      return null
     }
   }, [])
 
@@ -108,6 +110,16 @@ export function InterviewProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         messages: [...prev.messages, message],
         status: prev.status === 'setup' ? 'ongoing' : prev.status,
+      }
+    })
+  }, [])
+
+  const updateMessage = useCallback((id: string, content: string) => {
+    setSession((prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        messages: prev.messages.map((m) => (m.id === id ? { ...m, content } : m)),
       }
     })
   }, [])
@@ -149,7 +161,7 @@ export function InterviewProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <InterviewContext.Provider
-      value={{ session, createSession, addMessage, updateMetrics, updateVideoCallState, endSession, resetSession }}
+      value={{ session, createSession, addMessage, updateMessage, updateMetrics, updateVideoCallState, endSession, resetSession }}
     >
       {children}
     </InterviewContext.Provider>

@@ -5,6 +5,7 @@ import { useInterview } from '@/contexts/interview-context'
 import { TypewriterText } from '@/components/typewriter-text'
 import { Languages, Share, User, Sparkles, TrendingUp, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useRouter } from 'next/navigation'
 
 interface TranscriptSidebarProps {
   isListening: boolean
@@ -29,7 +30,8 @@ export function TranscriptSidebar({
   stopListening,
   onClose,
 }: TranscriptSidebarProps) {
-  const { session, addMessage, updateMetrics } = useInterview()
+  const router = useRouter()
+  const { session, addMessage, updateMessage, updateMetrics, endSession } = useInterview()
   const timeoutRef = useRef<NodeJS.Timeout | null>(null)
   const spokenMessagesRef = useRef<Set<string>>(new Set())
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -169,6 +171,21 @@ export function TranscriptSidebar({
 
   // Send audio to Whisper API and then submit the final answer
   const processAudioAndSubmit = async (audioBlob: Blob) => {
+    // Get the browser transcript we accumulated
+    const browserText = (transcript + ' ' + interimTranscript).trim()
+    const userMessageId = `msg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+
+    // If we have browser text, add it to the UI immediately so the user sees it without latency
+    if (browserText) {
+      console.log('[UI] Instantly displaying browser transcript:', browserText)
+      addMessage({
+        id: userMessageId,
+        role: 'user',
+        content: browserText,
+        timestamp: new Date()
+      })
+    }
+
     try {
       setIsProcessingAudio(true)
       console.log('[API] Transcribing audio blob with Whisper API...')
@@ -178,7 +195,7 @@ export function TranscriptSidebar({
 
       const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/interviews';
       
-      // 1. Send audio to transcribe endpoint
+      // 1. Send audio to transcribe endpoint (Whisper)
       const transcribeResponse = await fetch(`${baseUrl}/${session?.id}/transcribe`, {
         method: 'POST',
         body: formData,
@@ -192,49 +209,99 @@ export function TranscriptSidebar({
       const whisperText = transcribeData.text;
       console.log('[API] Received Whisper transcription:', whisperText);
 
-      if (!whisperText || whisperText.trim() === '') {
-        console.warn('[API] Empty transcription returned from Whisper');
+      let finalUserText = browserText;
+
+      if (whisperText && whisperText.trim() !== '') {
+        finalUserText = whisperText;
+        if (browserText) {
+          // Update the existing user message in the UI with Whisper's more accurate text!
+          console.log('[UI] Updating message with corrected Whisper text')
+          updateMessage(userMessageId, whisperText);
+        } else {
+          // If there was no browser text, add the message now
+          addMessage({
+            id: userMessageId,
+            role: 'user',
+            content: whisperText,
+            timestamp: new Date()
+          });
+        }
+      } else if (!browserText) {
+        console.warn('[API] Both browser and Whisper transcriptions are empty');
         resetTranscript()
         setIsProcessingAudio(false)
         startListening()
         return
       }
 
-      // 2. Add Whisper-transcribed message to UI as User message
-      addMessage({
-        id: `msg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        role: 'user',
-        content: whisperText,
-        timestamp: new Date()
-      });
-
-      // 3. Send answer to server to get AI response
-      console.log('[API] Sending answer to server:', whisperText)
+      // 2. Send answer to server to get AI response
+      console.log('[API] Sending answer to server:', finalUserText)
       const response = await fetch(`${baseUrl}/${session?.id}/answer`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ answer: whisperText })
+        body: JSON.stringify({ answer: finalUserText })
       });
       const data = await response.json();
       
-      if (response.ok && data.message) {
-        const aiResponseText = data.message.content;
-        
-        if (data.evaluation) {
-          const mapScore = (score: number) => (score || 0) * 10;
-          updateMetrics({
-            technicalSkill: mapScore(data.evaluation.technical_score),
-            communication: mapScore(data.evaluation.communication_score),
-            confidence: mapScore(data.evaluation.confidence_score),
+      if (response.ok) {
+        if (data.status === 'completed') {
+          console.log('[API] Interview completed received:', data)
+          const concludedText = typeof data.message === 'string'
+            ? data.message
+            : (data.message?.content || 'Interview has concluded. Thank you!');
+          
+          if (data.message && typeof data.message !== 'string') {
+            addMessage({
+              id: data.message.id || `msg_${Date.now()}_concluded`,
+              role: 'assistant',
+              content: concludedText,
+              timestamp: new Date(data.message.createdAt || Date.now())
+            });
+          } else {
+            addMessage({
+              id: `msg_${Date.now()}_concluded`,
+              role: 'assistant',
+              content: concludedText,
+              timestamp: new Date()
+            });
+          }
+
+          if (data.evaluation) {
+            const mapScore = (score: number) => (score || 0) * 10;
+            updateMetrics({
+              technicalSkill: mapScore(data.evaluation.technical_score),
+              communication: mapScore(data.evaluation.communication_score),
+              confidence: mapScore(data.evaluation.confidence_score),
+            });
+          }
+
+          stopListening();
+          setTimeout(() => {
+            endSession();
+            router.push('/interview/report');
+          }, 6000);
+          return;
+        }
+
+        if (data.message) {
+          const aiResponseText = typeof data.message === 'string' ? data.message : data.message.content;
+          
+          if (data.evaluation) {
+            const mapScore = (score: number) => (score || 0) * 10;
+            updateMetrics({
+              technicalSkill: mapScore(data.evaluation.technical_score),
+              communication: mapScore(data.evaluation.communication_score),
+              confidence: mapScore(data.evaluation.confidence_score),
+            });
+          }
+          
+          addMessage({
+            id: data.message.id || `msg_${Date.now()}_ai`,
+            role: 'assistant',
+            content: aiResponseText,
+            timestamp: new Date(data.message.createdAt || Date.now())
           });
         }
-        
-        addMessage({
-          id: data.message.id || `msg_${Date.now()}_ai`,
-          role: 'assistant',
-          content: aiResponseText,
-          timestamp: new Date(data.message.createdAt || Date.now())
-        })
       } else {
         console.error('API Error:', data);
         startListening()
@@ -262,7 +329,7 @@ export function TranscriptSidebar({
           isSilentSubmitRef.current = true
           stopListening()
         }
-      }, 3000) // 3-second silence detection
+      }, 1500) // 1.5-second silence detection
     }
 
     return () => {
@@ -359,7 +426,7 @@ export function TranscriptSidebar({
           ))}
 
           {/* Current Live Transcribing Bubble */}
-          {interimTranscript && (
+          {(transcript || interimTranscript) && (
             <div className="flex flex-col space-y-1.5 max-w-[85%] self-end items-end animate-in fade-in slide-in-from-bottom-2">
               <div className="flex items-center gap-1.5 flex-row-reverse text-[10px] font-bold text-muted-foreground tracking-widest uppercase">
                 <span className="flex h-1.5 w-1.5 relative">
@@ -369,7 +436,7 @@ export function TranscriptSidebar({
                 <span>Transcribing...</span>
               </div>
               <div className="rounded-2xl rounded-tr-none p-3.5 text-[15px] leading-relaxed border border-dashed border-indigo-500/30 bg-indigo-500/5 text-indigo-200/80 italic">
-                "{interimTranscript}"
+                "{(transcript + ' ' + interimTranscript).trim()}"
               </div>
             </div>
           )}
