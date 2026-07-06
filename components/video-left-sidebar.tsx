@@ -54,7 +54,7 @@ export function VideoLeftSidebar() {
   }
 
   return (
-    <div className="w-80 bg-background border-r border-border flex flex-col h-full shrink-0 select-none">
+    <div className="w-80 bg-background border-r border-border flex flex-col h-full shrink-0">
       {/* Current Session */}
       <div className="p-6 flex-1 flex flex-col justify-start">
         <div className="mb-6">

@@ -8,6 +8,7 @@ import { LevelSelector } from '@/components/level-selector'
 import { TemplateSelector } from '@/components/template-selector'
 import { QuestionCustomizer } from '@/components/question-customizer'
 import { useInterview } from '@/contexts/interview-context'
+import { LanguageSelector } from '@/components/language-selector'
 
 export default function SetupPage() {
   const router = useRouter()
@@ -62,7 +63,7 @@ export default function SetupPage() {
     (step === 'questions' && selectedQuestionIds.length === 0)
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-background via-background to-[#1a1f3a] flex flex-col select-none">
+    <div className="min-h-screen bg-gradient-to-b from-background via-background to-[#1a1f3a] flex flex-col">
       {/* Header */}
       <header className="border-b border-border bg-[#0a0e27]/90">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
@@ -72,12 +73,15 @@ export default function SetupPage() {
             </div>
             <span className="font-bold text-xl">Interview</span>
           </div>
-          <button
-            onClick={() => router.push('/')}
-            className="text-muted-foreground hover:text-foreground transition text-sm cursor-pointer"
-          >
-            Exit
-          </button>
+          <div className="flex items-center gap-4">
+            <LanguageSelector />
+            <button
+              onClick={() => router.push('/')}
+              className="text-muted-foreground hover:text-foreground transition text-sm cursor-pointer"
+            >
+              Exit
+            </button>
+          </div>
         </div>
       </header>
 

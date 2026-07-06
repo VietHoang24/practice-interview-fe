@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
+import { LanguageSelector } from '@/components/language-selector'
 
 export default function Home() {
   return (
@@ -15,10 +16,13 @@ export default function Home() {
             </div>
             <span className="font-bold text-xl">Interview</span>
           </div>
-          <div className="hidden md:flex items-center gap-8">
-            <a href="#features" className="text-muted-foreground hover:text-foreground transition">Features</a>
-            <a href="#how-it-works" className="text-muted-foreground hover:text-foreground transition">How It Works</a>
-            <a href="#pricing" className="text-muted-foreground hover:text-foreground transition">Pricing</a>
+          <div className="flex items-center gap-6">
+            <div className="hidden md:flex items-center gap-8">
+              <a href="#features" className="text-muted-foreground hover:text-foreground transition">Features</a>
+              <a href="#how-it-works" className="text-muted-foreground hover:text-foreground transition">How It Works</a>
+              <a href="#pricing" className="text-muted-foreground hover:text-foreground transition">Pricing</a>
+            </div>
+            <LanguageSelector />
           </div>
         </div>
       </nav>

@@ -255,6 +255,11 @@ function generateInitialQuestion(role: string, level: string): string {
       mid: 'Design an offline-first mobile application. How would you handle data synchronization?',
       senior: 'How would you architect a mobile app that supports 100 million users?',
     },
+    hr: {
+      junior: 'Welcome! Can you tell me about your experience with candidate sourcing? What channels or platforms do you find most effective?',
+      mid: 'Hello and welcome. Let&apos;s start by talking about candidate negotiation. How do you handle salary expectations and packages for senior or hard-to-fill roles?',
+      senior: 'Welcome to your interview. Can you describe how you align recruitment/talent acquisition strategies with larger, long-term business goals?',
+    },
   }
 
   return questions[role]?.[level] || 'Tell me about yourself and your relevant experience.'

@@ -28,6 +28,8 @@ export interface InterviewSession {
   status: 'setup' | 'ongoing' | 'completed'
   transcript?: string
   mode: 'chat' | 'video'
+  currentQuestionIndex?: number
+  initialGreeting?: string
   videoCallState?: {
     isConnected: boolean
     isMuted: boolean
@@ -39,6 +41,8 @@ export interface InterviewSession {
 
 interface InterviewContextType {
   session: InterviewSession | null
+  language: 'en-US' | 'vi-VN'
+  setLanguage: (lang: 'en-US' | 'vi-VN') => void
   createSession: (role: string, level: string, mode?: 'chat' | 'video', questionIds?: string[]) => Promise<InterviewSession | null>
   addMessage: (message: Message) => void
   updateMessage: (id: string, content: string) => void
@@ -46,12 +50,14 @@ interface InterviewContextType {
   updateVideoCallState: (state: Partial<InterviewSession['videoCallState']>) => void
   endSession: () => void
   resetSession: () => void
+  updateQuestionIndex: (index: number) => void
 }
 
 const InterviewContext = createContext<InterviewContextType | undefined>(undefined)
 
 export function InterviewProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<InterviewSession | null>(null)
+  const [language, setLanguage] = useState<'en-US' | 'vi-VN'>('en-US')
 
   const createSession = useCallback(async (role: string, level: string, mode: 'chat' | 'video' = 'chat', questionIds?: string[]) => {
     try {
@@ -62,7 +68,8 @@ export function InterviewProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify({
           role: role.toLowerCase(),
           level: level.toLowerCase(),
-          questionIds
+          questionIds,
+          language
         })
       });
       
@@ -74,7 +81,8 @@ export function InterviewProvider({ children }: { children: React.ReactNode }) {
         role,
         level,
         startTime: new Date(),
-        messages: [{
+        initialGreeting: data.message.content,
+        messages: mode === 'video' ? [] : [{
           id: data.message.id,
           role: 'assistant',
           content: data.message.content,
@@ -89,6 +97,7 @@ export function InterviewProvider({ children }: { children: React.ReactNode }) {
         },
         status: 'ongoing', // Auto-start the interview
         mode,
+        currentQuestionIndex: -1, // Start in self-introduction phase (-1)
         videoCallState: mode === 'video' ? {
           isConnected: false,
           isMuted: false,
@@ -159,9 +168,19 @@ export function InterviewProvider({ children }: { children: React.ReactNode }) {
     setSession(null)
   }, [])
 
+  const updateQuestionIndex = useCallback((index: number) => {
+    setSession((prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        currentQuestionIndex: index,
+      }
+    })
+  }, [])
+
   return (
     <InterviewContext.Provider
-      value={{ session, createSession, addMessage, updateMessage, updateMetrics, updateVideoCallState, endSession, resetSession }}
+      value={{ session, createSession, addMessage, updateMessage, updateMetrics, updateVideoCallState, endSession, resetSession, updateQuestionIndex, language, setLanguage }}
     >
       {children}
     </InterviewContext.Provider>

@@ -13,6 +13,9 @@ interface VideoCenterWorkspaceProps {
   onEndCall: () => void
   isPaused: boolean
   onTogglePause: () => void
+  isSpeaking: boolean
+  isIntroPhase?: boolean
+  onSkipIntro?: () => void
 }
 
 export function VideoCenterWorkspace({
@@ -24,12 +27,13 @@ export function VideoCenterWorkspace({
   onEndCall,
   isPaused,
   onTogglePause,
+  isSpeaking,
+  isIntroPhase = false,
+  onSkipIntro,
 }: VideoCenterWorkspaceProps) {
   const { session } = useInterview()
   const localVideoRef = useRef<HTMLVideoElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-  
-  const [isSpeaking, setIsSpeaking] = useState(false)
   
   // Dragging & Resizing States
   const [pipPos, setPipPos] = useState({ x: 24, y: 112 }) // distance in px from right, bottom
@@ -50,23 +54,9 @@ export function VideoCenterWorkspace({
     }
   }, [localStream, isCameraOn])
 
-  // Detect if AI is speaking via Speech Synthesis
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-
-    const checkSpeaking = () => {
-      setIsSpeaking(window.speechSynthesis?.speaking || false)
-      requestAnimationFrame(checkSpeaking)
-    }
-
-    const animFrame = requestAnimationFrame(checkSpeaking)
-    return () => cancelAnimationFrame(animFrame)
-  }, [])
-
   // Draggable Handlers
   const handleMouseDown = (e: React.MouseEvent) => {
     const target = e.target as HTMLElement
-    // Avoid dragging when clicking the resize handle or interactive elements inside PiP
     if (target.closest('.resize-handle') || target.closest('.no-drag')) return
 
     isDragging.current = true
@@ -89,7 +79,7 @@ export function VideoCenterWorkspace({
       const dy = e.clientY - dragStart.current.y
 
       const maxX = containerWidth.current - pipWidth - 16
-      const maxY = containerHeight.current - (pipWidth / 1.5) - 16 // using ~1.5 ratio to fit height safety margin
+      const maxY = containerHeight.current - (pipWidth / 1.5) - 16
 
       setPipPos({
         x: Math.max(16, Math.min(maxX, initialPos.current.x - dx)),
@@ -104,7 +94,7 @@ export function VideoCenterWorkspace({
     document.removeEventListener('mouseup', handleMouseUp)
   }
 
-  // Resizable Handlers (dragging top-left corner extends PiP leftwards & upwards)
+  // Resizable Handlers
   const handleResizeMouseDown = (e: React.MouseEvent) => {
     e.stopPropagation()
     isResizing.current = true
@@ -117,7 +107,6 @@ export function VideoCenterWorkspace({
   const handleResizeMouseMove = (e: MouseEvent) => {
     if (isResizing.current) {
       const dx = resizeStart.current.x - e.clientX
-      // Constrain PiP width between 140px and 480px
       const newWidth = Math.max(140, Math.min(480, resizeStart.current.w + dx))
       setPipWidth(newWidth)
     }
@@ -142,7 +131,7 @@ export function VideoCenterWorkspace({
   return (
     <div 
       ref={containerRef}
-      className="flex-1 bg-[#0f1226] relative flex flex-col items-center justify-center p-8 select-none overflow-hidden"
+      className="flex-1 bg-[#0f1226] relative flex flex-col items-center justify-center p-8 overflow-hidden"
     >
       {/* Waveform Keyframes */}
       <style dangerouslySetInnerHTML={{ __html: `
@@ -192,11 +181,32 @@ export function VideoCenterWorkspace({
         </div>
 
         {/* AI Status */}
-        <div className="mt-8">
-          <div className="bg-[#1e2345]/60 border border-border/50 px-4 py-1.5 rounded-full text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2 shadow-sm">
-            <span className={`w-2 h-2 rounded-full ${isSpeaking ? 'bg-emerald-400 animate-pulse' : 'bg-indigo-400'}`} />
-            {isSpeaking ? 'Interviewer is speaking' : 'Interviewer is listening'}
+        <div className="mt-8 flex flex-col items-center gap-3">
+          <div className="bg-[#1e2345]/60 border border-border/50 px-4 py-1.5 rounded-full text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2 shadow-sm animate-in fade-in">
+            <span className={`w-2 h-2 rounded-full ${
+              isMuted 
+                ? 'bg-rose-500 shadow-[0_0_8px_#f43f5e]' 
+                : isSpeaking 
+                  ? 'bg-emerald-400 animate-pulse' 
+                  : 'bg-indigo-400'
+            }`} />
+            {isMuted 
+              ? 'Microphone is muted' 
+              : isSpeaking 
+                ? 'Interviewer is speaking' 
+                : 'Interviewer is listening'}
           </div>
+
+          {isIntroPhase && onSkipIntro && (
+            <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+              <button
+                onClick={onSkipIntro}
+                className="px-5 py-2 bg-indigo-500/20 border border-indigo-500/40 hover:bg-indigo-500/30 hover:border-indigo-500/60 text-indigo-300 hover:text-white font-semibold rounded-full transition-all text-xs tracking-wider uppercase shadow-md active:scale-95 cursor-pointer flex items-center gap-1.5"
+              >
+                <span>⏩ Skip Introduction</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Subtitles */}

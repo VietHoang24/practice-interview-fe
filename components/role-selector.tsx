@@ -44,6 +44,12 @@ const ROLES = [
     description: 'iOS, Android, and cross-platform development',
     icon: '📱',
   },
+  {
+    id: 'hr',
+    title: 'HR Specialist',
+    description: 'Recruitment, talent acquisition, employee relations, and HR processes',
+    icon: '🤝',
+  },
 ]
 
 export function RoleSelector({ selectedRole, onSelect }: RoleSelectorProps) {

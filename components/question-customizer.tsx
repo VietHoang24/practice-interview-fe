@@ -216,7 +216,7 @@ export function QuestionCustomizer({
   }
 
   return (
-    <div className="space-y-8 select-none">
+    <div className="space-y-8">
       <div className="text-center space-y-3">
         <h2 className="text-3xl md:text-4xl font-bold">Customize Questions</h2>
         <p className="text-muted-foreground text-lg">
